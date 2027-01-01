@@ -8,6 +8,7 @@ const project = new awscdk.AwsCdkConstructLibrary({
   repositoryUrl: 'https://github.com/nickwillan/cdk-encrypted-parameter.git',
   keywords: ['aws', 'cdk', 'awscdk', 'aws-cdk', 'secrets', 'ssm', 'parameter-store', 'securestring', 'kms'],
   defaultReleaseBranch: 'main',
+  majorVersion: 1,
   projenrcTs: true,
 
   // The minimum versions consumers must have. Keep these low: raising them forces every consumer to upgrade.
