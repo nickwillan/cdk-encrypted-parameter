@@ -87,11 +87,26 @@ it('gives each role access to only its own key and parameter', () => {
   new EncryptedParameter(stack, 'First', PROPS);
   new EncryptedParameter(stack, 'Second', { ...PROPS, parameterName: 'simple', keyId: OTHER_KEY_ID });
 
-  const expected = (path: string, keyId: string) => [
+  const logGroupIds = Object.keys(Template.fromStack(stack).findResources('AWS::Logs::LogGroup'));
+  const expected = (path: string, keyId: string, logGroupId: string) => [
+    {
+      Action: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+      Effect: 'Allow',
+      Resource: { 'Fn::GetAtt': [logGroupId, 'Arn'] },
+    },
     { Action: 'kms:Decrypt', Effect: 'Allow', Resource: keyId },
     { Action: SSM_ACTIONS, Effect: 'Allow', Resource: parameterArn(path) },
   ];
-  expect(rolePolicies()).toEqual([expected('my-app/token', KEY_ID), expected('simple', OTHER_KEY_ID)]);
+  expect(rolePolicies()).toEqual([
+    expected('my-app/token', KEY_ID, logGroupIds[0]),
+    expected('simple', OTHER_KEY_ID, logGroupIds[1]),
+  ]);
+});
+
+it('has no managed policies, which would let Lambda create the log group again after it is deleted', () => {
+  new EncryptedParameter(stack, 'MyConstruct', PROPS);
+
+  Template.fromStack(stack).hasResourceProperties('AWS::IAM::Role', { ManagedPolicyArns: Match.absent() });
 });
 
 it.each([

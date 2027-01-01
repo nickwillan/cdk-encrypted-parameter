@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 import { ArnFormat, CustomResource, Duration, RemovalPolicy, Stack, Token } from 'aws-cdk-lib';
-import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import type { IKey } from 'aws-cdk-lib/aws-kms';
 import { Architecture, Code, Function as LambdaFunction, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
@@ -112,6 +112,18 @@ export class EncryptedParameter extends Construct {
       `Name${createHash('sha256').update(parameterName).digest('hex').slice(0, 8)}`,
     );
 
+    const logGroup = new LogGroup(resources, 'DecryptFunctionLogGroup', {
+      removalPolicy: RemovalPolicy.DESTROY,
+      retention: props.logRetentionDays ?? RetentionDays.ONE_WEEK,
+    });
+
+    // The default role can create log groups. Lambda writes its last logs after CloudFormation deletes the log group,
+    // and with that permission it would create the group again, with no retention period.
+    const role = new Role(resources, 'DecryptFunctionRole', {
+      assumedBy: new ServicePrincipal('lambda.amazonaws.com'),
+    });
+    logGroup.grantWrite(role);
+
     // Each EncryptedParameter has its own function, so that its role can't reach the keys and parameters of others.
     const decryptFunction = new LambdaFunction(resources, 'DecryptFunction', {
       description: 'Decrypts a KMS ciphertext and stores the value in SSM Parameter Store',
@@ -121,10 +133,8 @@ export class EncryptedParameter extends Construct {
       handler: 'index.handler',
       memorySize: 256,
       timeout: Duration.minutes(2),
-      logGroup: new LogGroup(resources, 'DecryptFunctionLogGroup', {
-        removalPolicy: RemovalPolicy.DESTROY,
-        retention: props.logRetentionDays ?? RetentionDays.ONE_WEEK,
-      }),
+      logGroup,
+      role,
     });
 
     decryptFunction.addToRolePolicy(new PolicyStatement({ actions: ['kms:Decrypt'], resources: [props.keyId] }));

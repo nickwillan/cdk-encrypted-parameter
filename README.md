@@ -35,7 +35,7 @@ The package requires `aws-cdk-lib` 2.279.0 or later and `constructs` 10.5.0 or l
 
 You need a symmetric KMS key that exists before you deploy, and that the account you deploy to can use to decrypt.
 
-1. Save the value in a file outside your repository, for example `~/my-value`. Make sure that the file doesn't end with a line break, because the line break would become part of the value. The value can be up to 4,096 bytes of UTF-8 text.
+1. Save the value in a file outside your repository, for example `~/my-value`. Make sure that the file doesn't end with a line break, because the line break would become part of the value. The value can be up to 4,096 bytes of UTF-8 text. It can't contain `{{` and `}}`, which Parameter Store reserves for references to other parameters.
 
 2. Encrypt the file:
 
